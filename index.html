@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Canlı Döviz Takibi</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    body {
+      background-color: #000;
+      color: #fff;
+      font-family: Arial, sans-serif;
+      margin: 0;
+      padding: 0;
+      text-align: center;
+    }
+    h1 {
+      padding: 15px;
+      background: #111;
+      margin: 0;
+    }
+    table {
+      width: 90%;
+      margin: 15px auto;
+      border-collapse: collapse;
+      background: #fff;
+      color: #000;
+      border-radius: 10px;
+      overflow: hidden;
+    }
+    th, td {
+      padding: 12px;
+      border-bottom: 1px solid #007BFF;
+    }
+    th {
+      background: #f1f1f1;
+    }
+    .up {
+      color: #00C853;
+      font-weight: bold;
+    }
+    .down {
+      color: #D50000;
+      font-weight: bold;
+    }
+    #chart-container {
+      width: 90%;
+      margin: 20px auto;
+    }
+  </style>
+</head>
+<body>
+  <h1>Canlı Döviz Takibi</h1>
+
+  <table>
+    <tr>
+      <th>Döviz</th>
+      <th>Alış</th>
+      <th>Satış</th>
+      <th>Değişim</th>
+    </tr>
+    <tr id="usd-row">
+      <td>USD</td>
+      <td id="usd-buy">-</td>
+      <td id="usd-sell">-</td>
+      <td id="usd-change">-</td>
+    </tr>
+    <tr id="eur-row">
+      <td>EUR</td>
+      <td id="eur-buy">-</td>
+      <td id="eur-sell">-</td>
+      <td id="eur-change">-</td>
+    </tr>
+  </table>
+
+  <div id="chart-container">
+    <canvas id="currencyChart"></canvas>
+  </div>
+
+  <script>
+    const ctx = document.getElementById('currencyChart').getContext('2d');
+    const currencyChart = new Chart(ctx, {
+      type: 'line',
+      data: {
+        labels: [],
+        datasets: [{
+          label: 'USD/TRY',
+          data: [],
+          borderColor: '#007BFF',
+          backgroundColor: 'rgba(0, 123, 255, 0.1)',
+          borderWidth: 2,
+          pointBackgroundColor: "#007BFF",
+          tension: 0.3
+        }]
+      },
+      options: {
+        responsive: true,
+        plugins: {
+          legend: { labels: { color: "#fff" } }
+        },
+        scales: {
+          x: { ticks: { color: "#fff" }, grid: { color: "#333" } },
+          y: { ticks: { color: "#fff" }, grid: { color: "#333" } }
+        }
+      }
+    });
+
+    let lastUsd = null;
+    let lastEur = null;
+
+    async function fetchRates() {
+      try {
+        const res = await fetch("https://api.frankfurter.app/latest?from=TRY&to=USD,EUR");
+        const data = await res.json();
+        const usd = (1 / data.rates.USD).toFixed(2);
+        const eur = (1 / data.rates.EUR).toFixed(2);
+
+        // USD tablo
+        document.getElementById("usd-buy").innerText = usd;
+        document.getElementById("usd-sell").innerText = (usd * 1.01).toFixed(2); // örnek satış
+        updateChange("usd-change", lastUsd, usd);
+        lastUsd = usd;
+
+        // EUR tablo
+        document.getElementById("eur-buy").innerText = eur;
+        document.getElementById("eur-sell").innerText = (eur * 1.01).toFixed(2); // örnek satış
+        updateChange("eur-change", lastEur, eur);
+        lastEur = eur;
+
+        // Grafik güncelle
+        const now = new Date().toLocaleTimeString();
+        currencyChart.data.labels.push(now);
+        currencyChart.data.datasets[0].data.push(usd);
+        if (currencyChart.data.labels.length > 10) {
+          currencyChart.data.labels.shift();
+          currencyChart.data.datasets[0].data.shift();
+        }
+        currencyChart.update();
+
+      } catch (err) {
+        console.error("Veri çekilemedi:", err);
+      }
+    }
+
+    function updateChange(id, last, current) {
+      const el = document.getElementById(id);
+      if (last === null) {
+        el.innerText = "-";
+        return;
+      }
+      if (current > last) {
+        el.innerHTML = "⬆ " + (((current - last) / last) * 100).toFixed(2) + "%";
+        el.className = "up";
+      } else if (current < last) {
+        el.innerHTML = "⬇ " + (((last - current) / last) * 100).toFixed(2) + "%";
+        el.className = "down";
+      } else {
+        el.innerText = "—";
+        el.className = "";
+      }
+    }
+
+    // İlk çalıştır
+    fetchRates();
+    // Her 10 saniyede bir güncelle
+    setInterval(fetchRates, 10000);
+  </script>
+</body>
+</html>
